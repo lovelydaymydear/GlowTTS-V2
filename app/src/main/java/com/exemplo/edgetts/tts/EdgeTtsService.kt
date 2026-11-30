@@ -222,7 +222,7 @@ class EdgeTtsService : TextToSpeechService() {
             .filter { it.isNotEmpty() }
             .distinct()
 
-        val singleVoiceMode = prefs.getBoolean(KEY_SINGLE_VOICE_MODE, savedList.size <= 1)
+        val singleVoiceMode = prefs.getBoolean(KEY_SINGLE_VOICE_MODE, true)
 
         val voiceRotation = if (singleVoiceMode || savedList.size <= 1) {
             listOf(primaryVoice)
@@ -290,7 +290,8 @@ class EdgeTtsService : TextToSpeechService() {
                 val reqId = currentReqId
                 val activeVoiceForChunk = currentVoice
                 activeRequestId = reqId
-                saveDiag("A sintetizar (${index + 1}/${segments.size}, $activeVoiceForChunk)...")
+                val reqVoiceLabel = request.voiceName?.takeIf { it.isNotBlank() } ?: "nenhuma"
+                saveDiag("A sintetizar (${index + 1}/${segments.size}, $activeVoiceForChunk | req=$reqVoiceLabel)...")
 
                 if (index + 1 < segments.size) {
                     val nextSeg = segments[index + 1]
