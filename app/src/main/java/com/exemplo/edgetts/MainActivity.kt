@@ -8,6 +8,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.appcompat.app.AppCompatActivity
 import com.exemplo.edgetts.databinding.ActivityMainBinding
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -28,6 +29,7 @@ class MainActivity : AppCompatActivity() {
             if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true
                 attachProgressListener()
+                applySavedVoiceToTts()
                 val currentEngine = tts?.defaultEngine ?: packageName
                 binding.tvEngineStatus.text = "Status: pronto (motor: $currentEngine)"
             } else {
@@ -47,9 +49,9 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            val prefs = getSharedPreferences("edge_tts_prefs", MODE_PRIVATE)
-            val voice = prefs.getString("selected_voice", "pt-BR-FranciscaNeural") ?: "pt-BR-FranciscaNeural"
-            binding.tvEngineStatus.text = "Status: a sintetizar ($voice)..."
+            val voice = applySavedVoiceToTts()
+            val activeVoiceName = tts?.voice?.name ?: voice
+            binding.tvEngineStatus.text = "Status: a sintetizar ($voice) | TTS: $activeVoiceName"
 
             cancelWatchDog()
             val pendingWatchDog = Runnable {
@@ -80,6 +82,38 @@ class MainActivity : AppCompatActivity() {
                 binding.tvEngineStatus.text = "Status: abra Definições > Acessibilidade > Saída de texto para fala"
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (ttsReady && tts != null) {
+            val voice = applySavedVoiceToTts()
+            binding.tvEngineStatus.text = "Status: pronto (voz: $voice)"
+        }
+    }
+
+    private fun applySavedVoiceToTts(): String {
+        val prefs = getSharedPreferences("edge_tts_prefs", MODE_PRIVATE)
+        val voice = prefs.getString("selected_voice", "pt-BR-FranciscaNeural")
+            ?.trim()
+            .orEmpty()
+            .ifEmpty { "pt-BR-FranciscaNeural" }
+
+        val matchingVoice = tts?.voices?.firstOrNull { v ->
+            v.name.equals(voice, ignoreCase = true) ||
+                v.name.contains(voice, ignoreCase = true)
+        }
+
+        if (matchingVoice != null) {
+            tts?.voice = matchingVoice
+        } else {
+            val parts = voice.split("-")
+            if (parts.size >= 2) {
+                tts?.language = Locale(parts[0], parts[1])
+            }
+        }
+
+        return voice
     }
 
     private fun readLastDiag(): String {
